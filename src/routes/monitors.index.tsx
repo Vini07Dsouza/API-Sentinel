@@ -2,9 +2,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
   Activity,
+  Archive,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Eye,
   Loader2,
   MoreHorizontal,
   Pause,
@@ -14,16 +16,39 @@ import {
   RefreshCw,
   Search,
   SearchX,
-  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { EmptyState, PageContainer, PageHeader, Panel, WorkspaceGate } from "@/components/layout/page";
-import { MethodBadge, MonitorStatusBadge, MONITOR_STATUS_META } from "@/components/status/status-badges";
+import {
+  EmptyState,
+  PageContainer,
+  PageHeader,
+  Panel,
+  WorkspaceGate,
+} from "@/components/layout/page";
+import { toApiError } from "@/components/api-state";
+import {
+  MethodBadge,
+  MonitorStatusBadge,
+  MONITOR_STATUS_META,
+} from "@/components/status/status-badges";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,18 +67,24 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useRunMonitorCheck } from "@/hooks/use-run-check";
-import { summarizeMonitors, useSentinel, type MonitorSummary } from "@/lib/store/sentinel-store";
+import { useSentinel } from "@/lib/store/sentinel-store";
 import { formatInterval, formatMs, formatPercent, formatRelative } from "@/lib/format";
-import { HTTP_METHODS, type AppData, type MonitorStatus } from "@/lib/types";
+import { HTTP_METHODS, type Monitor, type MonitorStatus, type WorkspaceData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/monitors/")({
   head: () => ({
     meta: [
       { title: "Monitors — API Sentinel" },
-      { name: "description", content: "All registered API endpoints with status, response time and uptime." },
+      {
+        name: "description",
+        content: "All registered API endpoints with status, response time and uptime.",
+      },
       { property: "og:title", content: "Monitors — API Sentinel" },
-      { property: "og:description", content: "All registered API endpoints with status, response time and uptime." },
+      {
+        property: "og:description",
+        content: "All registered API endpoints with status, response time and uptime.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -66,40 +97,47 @@ function MonitorsPage() {
 }
 
 type SortKey = "name" | "status" | "response" | "uptime" | "lastChecked";
-const STATUS_ORDER: Record<MonitorStatus, number> = { down: 0, degraded: 1, pending: 2, operational: 3, paused: 4 };
+const STATUS_ORDER: Record<MonitorStatus, number> = {
+  down: 0,
+  degraded: 1,
+  pending: 2,
+  operational: 3,
+  paused: 4,
+};
 
-function MonitorsView({ data }: { data: AppData }) {
+function MonitorsView({ data }: { data: WorkspaceData }) {
   const { actions } = useSentinel();
   const navigate = useNavigate();
   const { runCheck, runningId } = useRunMonitorCheck();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<MonitorStatus | "all">("all");
   const [method, setMethod] = useState<string>("all");
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "status", dir: "asc" });
-  const [pendingDelete, setPendingDelete] = useState<MonitorSummary | null>(null);
-
-  const summaries = useMemo(() => summarizeMonitors(data), [data]);
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
+    key: "status",
+    dir: "asc",
+  });
+  const [pendingArchive, setPendingArchive] = useState<Monitor | null>(null);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = summaries.filter(
-      (s) =>
-        (status === "all" || s.status === status) &&
-        (method === "all" || s.monitor.method === method) &&
-        (!q || s.monitor.name.toLowerCase().includes(q) || s.monitor.url.toLowerCase().includes(q)),
+    const filtered = data.monitors.filter(
+      (m) =>
+        (status === "all" || m.status === status) &&
+        (method === "all" || m.method === method) &&
+        (!q || m.name.toLowerCase().includes(q) || m.url.toLowerCase().includes(q)),
     );
-    const value = (s: MonitorSummary): number | string => {
+    const value = (m: Monitor): number | string => {
       switch (sort.key) {
         case "name":
-          return s.monitor.name.toLowerCase();
+          return m.name.toLowerCase();
         case "status":
-          return STATUS_ORDER[s.status];
+          return STATUS_ORDER[m.status];
         case "response":
-          return s.latest?.responseMs ?? Number.POSITIVE_INFINITY;
+          return m.lastResponseMs ?? Number.POSITIVE_INFINITY;
         case "uptime":
-          return s.uptime30d ?? -1;
+          return m.uptimePercent ?? -1;
         case "lastChecked":
-          return s.latest?.at ?? 0;
+          return m.lastCheckedAt ?? 0;
       }
     };
     return [...filtered].sort((a, b) => {
@@ -108,10 +146,14 @@ function MonitorsView({ data }: { data: AppData }) {
       const cmp = av < bv ? -1 : av > bv ? 1 : 0;
       return sort.dir === "asc" ? cmp : -cmp;
     });
-  }, [summaries, query, status, method, sort]);
+  }, [data.monitors, query, status, method, sort]);
 
   const toggleSort = (key: SortKey) =>
-    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" || key === "status" ? "asc" : "desc" }));
+    setSort((s) =>
+      s.key === key
+        ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "name" || key === "status" ? "asc" : "desc" },
+    );
 
   const hasFilters = query !== "" || status !== "all" || method !== "all";
 
@@ -212,50 +254,78 @@ function MonitorsView({ data }: { data: AppData }) {
             <Table className="min-w-[900px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <SortableHead label="API" k="name" sort={sort} onSort={toggleSort} className="pl-5" />
+                  <SortableHead
+                    label="API"
+                    k="name"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="pl-5"
+                  />
                   <TableHead>Method</TableHead>
                   <SortableHead label="Status" k="status" sort={sort} onSort={toggleSort} />
-                  <SortableHead label="Response" k="response" sort={sort} onSort={toggleSort} align="right" />
-                  <SortableHead label="Uptime 30d" k="uptime" sort={sort} onSort={toggleSort} align="right" />
-                  <SortableHead label="Last checked" k="lastChecked" sort={sort} onSort={toggleSort} />
+                  <SortableHead
+                    label="Response"
+                    k="response"
+                    sort={sort}
+                    onSort={toggleSort}
+                    align="right"
+                  />
+                  <SortableHead
+                    label="Uptime 30d"
+                    k="uptime"
+                    sort={sort}
+                    onSort={toggleSort}
+                    align="right"
+                  />
+                  <SortableHead
+                    label="Last checked"
+                    k="lastChecked"
+                    sort={sort}
+                    onSort={toggleSort}
+                  />
                   <TableHead className="w-12 pr-5">
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((s) => {
-                  const running = runningId === s.monitor.id;
+                {rows.map((monitor) => {
+                  const running = runningId === monitor.id;
                   return (
-                    <TableRow key={s.monitor.id}>
+                    <TableRow key={monitor.id}>
                       <TableCell className="max-w-[320px] pl-5">
                         <Link
-                          to="/monitors/$monitorId/edit"
-                          params={{ monitorId: s.monitor.id }}
+                          to="/monitors/$monitorId"
+                          params={{ monitorId: monitor.id }}
                           className="block truncate font-medium text-foreground hover:text-primary focus-visible:text-primary focus-visible:outline-none"
                         >
-                          {s.monitor.name}
+                          {monitor.name}
                         </Link>
-                        <p className="truncate font-mono text-xs text-muted-foreground" title={s.monitor.url}>
-                          {s.monitor.url}
+                        <p
+                          className="truncate font-mono text-xs text-muted-foreground"
+                          title={monitor.url}
+                        >
+                          {monitor.url}
                         </p>
                       </TableCell>
                       <TableCell>
-                        <MethodBadge method={s.monitor.method} />
+                        <MethodBadge method={monitor.method} />
                       </TableCell>
                       <TableCell>
-                        <MonitorStatusBadge status={s.status} />
+                        <MonitorStatusBadge status={monitor.status} />
                       </TableCell>
                       <TableCell className="tabular text-right font-mono text-xs">
-                        {formatMs(s.latest?.responseMs)}
+                        {formatMs(monitor.lastResponseMs)}
                       </TableCell>
                       <TableCell
                         className={cn(
                           "tabular text-right font-mono text-xs",
-                          s.uptime30d !== null && s.uptime30d < data.settings.thresholds.uptimeTarget && "text-warning",
+                          monitor.uptimePercent !== null &&
+                            monitor.uptimePercent < data.settings.thresholds.uptimeTarget &&
+                            "text-warning",
                         )}
                       >
-                        {formatPercent(s.uptime30d)}
+                        {formatPercent(monitor.uptimePercent)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {running ? (
@@ -264,43 +334,79 @@ function MonitorsView({ data }: { data: AppData }) {
                           </span>
                         ) : (
                           <>
-                            {formatRelative(s.latest?.at)}
-                            <span className="block text-[0.7rem]">every {formatInterval(s.monitor.intervalSeconds)}</span>
+                            {formatRelative(monitor.lastCheckedAt)}
+                            <span className="block text-[0.7rem]">
+                              every {formatInterval(monitor.intervalSeconds)}
+                            </span>
                           </>
                         )}
                       </TableCell>
                       <TableCell className="pr-5">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label={`Actions for ${s.monitor.name}`}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Actions for ${monitor.name}`}
+                            >
                               <MoreHorizontal />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem disabled={s.monitor.paused || running} onSelect={() => void runCheck(s.monitor)}>
+                            <DropdownMenuItem
+                              disabled={monitor.paused || running}
+                              onSelect={() => void runCheck(monitor)}
+                            >
                               <RefreshCw /> Check now
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                              onSelect={() => navigate({ to: "/monitors/$monitorId/edit", params: { monitorId: s.monitor.id } })}
+                              onSelect={() =>
+                                navigate({
+                                  to: "/monitors/$monitorId",
+                                  params: { monitorId: monitor.id },
+                                })
+                              }
+                            >
+                              <Eye /> View details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                navigate({
+                                  to: "/monitors/$monitorId/edit",
+                                  params: { monitorId: monitor.id },
+                                })
+                              }
                             >
                               <Pencil /> Edit
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onSelect={() => {
-                                actions.setPaused(s.monitor.id, !s.monitor.paused);
-                                toast.success(s.monitor.paused ? "Monitoring resumed" : "Monitoring paused", {
-                                  description: s.monitor.name,
-                                });
+                                void actions
+                                  .setPaused(monitor.id, !monitor.paused)
+                                  .then(() =>
+                                    toast.success(
+                                      monitor.paused ? "Monitoring resumed" : "Monitoring paused",
+                                      {
+                                        description: monitor.name,
+                                      },
+                                    ),
+                                  )
+                                  .catch((error) =>
+                                    toast.error("Couldn't update monitoring", {
+                                      description: toApiError(error).message,
+                                    }),
+                                  );
                               }}
                             >
-                              {s.monitor.paused ? <Play /> : <Pause />} {s.monitor.paused ? "Resume" : "Pause"}
+                              {monitor.paused ? <Play /> : <Pause />}{" "}
+                              {monitor.paused ? "Resume" : "Pause"}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               className="text-destructive focus:text-destructive"
-                              onSelect={() => setPendingDelete(s)}
+                              onSelect={() => setPendingArchive(monitor)}
                             >
-                              <Trash2 /> Delete
+                              <Archive /> Archive
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -314,12 +420,16 @@ function MonitorsView({ data }: { data: AppData }) {
         </Panel>
       )}
 
-      <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
+      <AlertDialog
+        open={pendingArchive !== null}
+        onOpenChange={(open) => !open && setPendingArchive(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {pendingDelete?.monitor.name}?</AlertDialogTitle>
+            <AlertDialogTitle>Archive {pendingArchive?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the monitor along with its check history and incidents. This can't be undone.
+              This stops monitoring and removes the endpoint from active views. Its check history
+              and incidents are retained. This can't be undone from the UI.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -327,13 +437,22 @@ function MonitorsView({ data }: { data: AppData }) {
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
-                if (!pendingDelete) return;
-                actions.deleteMonitor(pendingDelete.monitor.id);
-                toast.success("Monitor deleted", { description: pendingDelete.monitor.name });
-                setPendingDelete(null);
+                if (!pendingArchive) return;
+                const name = pendingArchive.name;
+                void actions
+                  .deleteMonitor(pendingArchive.id)
+                  .then(() => {
+                    toast.success("Monitor archived", { description: name });
+                    setPendingArchive(null);
+                  })
+                  .catch((error) =>
+                    toast.error("Monitor wasn't archived", {
+                      description: toApiError(error).message,
+                    }),
+                  );
               }}
             >
-              Delete monitor
+              Archive monitor
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

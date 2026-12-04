@@ -29,7 +29,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     if (hadSession.current && !isAuthPage) {
       hadSession.current = false;
       qc.clear();
-      void navigate({ to: "/login", replace: true });
+      void navigate({ to: "/", replace: true });
     }
   }, [session, isAuthPage, qc, navigate]);
 

@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { clearSession } from "@/lib/auth/session";
 
-/** Signs out: stops in-flight requests, drops cached data, clears the token, goes to /login. */
+/** Signs out: stops in-flight requests, drops cached data, clears the token, returns to the dashboard. */
 export function useSignOut() {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -11,6 +11,6 @@ export function useSignOut() {
     await qc.cancelQueries();
     qc.clear();
     clearSession();
-    await navigate({ to: "/login", replace: true });
+    await navigate({ to: "/", replace: true });
   };
 }

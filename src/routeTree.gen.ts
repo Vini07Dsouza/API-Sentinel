@@ -17,6 +17,7 @@ import { Route as IncidentsIndexRouteImport } from './routes/incidents.index'
 import { Route as IncidentsIncidentIdRouteImport } from './routes/incidents.$incidentId'
 import { Route as MonitorsIndexRouteImport } from './routes/monitors.index'
 import { Route as MonitorsNewRouteImport } from './routes/monitors.new'
+import { Route as MonitorsMonitorIdIndexRouteImport } from './routes/monitors.$monitorId.index'
 import { Route as MonitorsMonitorIdEditRouteImport } from './routes/monitors.$monitorId.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -59,6 +60,11 @@ const MonitorsNewRoute = MonitorsNewRouteImport.update({
   path: '/monitors/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MonitorsMonitorIdIndexRoute = MonitorsMonitorIdIndexRouteImport.update({
+  id: '/monitors/$monitorId/',
+  path: '/monitors/$monitorId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MonitorsMonitorIdEditRoute = MonitorsMonitorIdEditRouteImport.update({
   id: '/monitors/$monitorId/edit',
   path: '/monitors/$monitorId/edit',
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/incidents/': typeof IncidentsIndexRoute
   '/monitors/': typeof MonitorsIndexRoute
   '/monitors/$monitorId/edit': typeof MonitorsMonitorIdEditRoute
+  '/monitors/$monitorId/': typeof MonitorsMonitorIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByTo {
   '/incidents': typeof IncidentsIndexRoute
   '/monitors': typeof MonitorsIndexRoute
   '/monitors/$monitorId/edit': typeof MonitorsMonitorIdEditRoute
+  '/monitors/$monitorId': typeof MonitorsMonitorIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/incidents/': typeof IncidentsIndexRoute
   '/monitors/': typeof MonitorsIndexRoute
   '/monitors/$monitorId/edit': typeof MonitorsMonitorIdEditRoute
+  '/monitors/$monitorId/': typeof MonitorsMonitorIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/incidents/'
     | '/monitors/'
     | '/monitors/$monitorId/edit'
+    | '/monitors/$monitorId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/incidents'
     | '/monitors'
     | '/monitors/$monitorId/edit'
+    | '/monitors/$monitorId'
   id:
     | '__root__'
     | '/'
@@ -133,6 +144,7 @@ export interface FileRouteTypes {
     | '/incidents/'
     | '/monitors/'
     | '/monitors/$monitorId/edit'
+    | '/monitors/$monitorId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -145,6 +157,7 @@ export interface RootRouteChildren {
   IncidentsIndexRoute: typeof IncidentsIndexRoute
   MonitorsIndexRoute: typeof MonitorsIndexRoute
   MonitorsMonitorIdEditRoute: typeof MonitorsMonitorIdEditRoute
+  MonitorsMonitorIdIndexRoute: typeof MonitorsMonitorIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonitorsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/monitors/$monitorId/': {
+      id: '/monitors/$monitorId/'
+      path: '/monitors/$monitorId'
+      fullPath: '/monitors/$monitorId/'
+      preLoaderRoute: typeof MonitorsMonitorIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/monitors/$monitorId/edit': {
       id: '/monitors/$monitorId/edit'
       path: '/monitors/$monitorId/edit'
@@ -225,6 +245,7 @@ const rootRouteChildren: RootRouteChildren = {
   IncidentsIndexRoute: IncidentsIndexRoute,
   MonitorsIndexRoute: MonitorsIndexRoute,
   MonitorsMonitorIdEditRoute: MonitorsMonitorIdEditRoute,
+  MonitorsMonitorIdIndexRoute: MonitorsMonitorIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

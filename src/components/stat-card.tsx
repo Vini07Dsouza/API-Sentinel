@@ -25,11 +25,15 @@ export function StatCard({
     <div className="min-w-0 rounded-xl border bg-card p-4 shadow-card sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <p className="eyebrow truncate">{label}</p>
-        <span className={cn("flex size-7 items-center justify-center rounded-md border", toneClass)}>
+        <span
+          className={cn("flex size-7 items-center justify-center rounded-md border", toneClass)}
+        >
           <Icon className="size-3.5" />
         </span>
       </div>
-      <p className="tabular mt-3 truncate text-2xl font-semibold tracking-tight text-foreground">{value}</p>
+      <p className="tabular mt-3 truncate text-2xl font-semibold tracking-tight text-foreground">
+        {value}
+      </p>
       {hint ? <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );

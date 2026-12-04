@@ -4,6 +4,7 @@ import { ArrowLeft, SearchX } from "lucide-react";
 import { toast } from "sonner";
 
 import { EmptyState, PageContainer, Panel, WorkspaceGate } from "@/components/layout/page";
+import { toApiError } from "@/components/api-state";
 import { IncidentStatusBadge, MethodBadge, SeverityBadge } from "@/components/status/status-badges";
 import { IncidentActions } from "@/components/incidents/incident-actions";
 import { Timeline } from "@/components/incidents/timeline";
@@ -11,9 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSentinel } from "@/lib/store/sentinel-store";
-import { formatDateTime, formatDuration, formatMs } from "@/lib/format";
-import { failureDistribution, latencyStats } from "@/lib/monitoring/metrics";
-import type { AppData, Incident } from "@/lib/types";
+import { formatDateTime, formatDuration, formatRelative } from "@/lib/format";
+import type { Incident, WorkspaceData } from "@/lib/types";
 
 export const Route = createFileRoute("/incidents/$incidentId")({
   head: () => ({
@@ -21,7 +21,10 @@ export const Route = createFileRoute("/incidents/$incidentId")({
       { title: "Incident details — API Sentinel" },
       { name: "description", content: "Incident timeline, affected API and resolution actions." },
       { property: "og:title", content: "Incident details — API Sentinel" },
-      { property: "og:description", content: "Incident timeline, affected API and resolution actions." },
+      {
+        property: "og:description",
+        content: "Incident timeline, affected API and resolution actions.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -59,15 +62,11 @@ function IncidentDetailPage() {
   );
 }
 
-function IncidentDetail({ data, incident }: { data: AppData; incident: Incident }) {
+function IncidentDetail({ data, incident }: { data: WorkspaceData; incident: Incident }) {
   const { actions } = useSentinel();
   const [note, setNote] = useState("");
   const monitor = data.monitors.find((m) => m.id === incident.monitorId);
   const end = incident.resolvedAt ?? Date.now();
-  const windowChecks = data.checks.filter((c) => c.monitorId === incident.monitorId && c.at >= incident.startedAt - 60 * 60000 && c.at <= end);
-  const failures = windowChecks.filter((c) => !c.ok);
-  const latency = latencyStats(windowChecks);
-  const codes = failureDistribution(windowChecks);
 
   return (
     <PageContainer className="max-w-5xl">
@@ -99,13 +98,17 @@ function IncidentDetail({ data, incident }: { data: AppData; incident: Incident 
             />
             <form
               className="mt-6 space-y-2 border-t pt-5"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const message = note.trim();
                 if (!message) return;
-                actions.addIncidentNote(incident.id, message);
-                setNote("");
-                toast.success("Note added");
+                try {
+                  await actions.addIncidentNote(incident.id, message);
+                  setNote("");
+                  toast.success("Note added");
+                } catch (error) {
+                  toast.error("Note wasn't added", { description: toApiError(error).message });
+                }
               }}
             >
               <Label htmlFor="incident-note">Add an update</Label>
@@ -131,7 +134,7 @@ function IncidentDetail({ data, incident }: { data: AppData; incident: Incident 
             {monitor ? (
               <div className="space-y-2">
                 <Link
-                  to="/monitors/$monitorId/edit"
+                  to="/monitors/$monitorId"
                   params={{ monitorId: monitor.id }}
                   className="block font-medium hover:text-primary focus-visible:text-primary focus-visible:outline-none"
                 >
@@ -139,7 +142,10 @@ function IncidentDetail({ data, incident }: { data: AppData; incident: Incident 
                 </Link>
                 <div className="flex min-w-0 items-center gap-2">
                   <MethodBadge method={monitor.method} />
-                  <span className="truncate font-mono text-xs text-muted-foreground" title={monitor.url}>
+                  <span
+                    className="truncate font-mono text-xs text-muted-foreground"
+                    title={monitor.url}
+                  >
                     {monitor.url}
                   </span>
                 </div>
@@ -153,20 +159,30 @@ function IncidentDetail({ data, incident }: { data: AppData; incident: Incident 
               <dt className="text-muted-foreground">Started</dt>
               <dd className="text-right">{formatDateTime(incident.startedAt)}</dd>
               <dt className="text-muted-foreground">Acknowledged</dt>
-              <dd className="text-right">{incident.acknowledgedAt ? formatDateTime(incident.acknowledgedAt) : "—"}</dd>
-              <dt className="text-muted-foreground">Resolved</dt>
-              <dd className="text-right">{incident.resolvedAt ? formatDateTime(incident.resolvedAt) : "—"}</dd>
-              <dt className="text-muted-foreground">Duration</dt>
-              <dd className="tabular text-right font-mono">{formatDuration(end - incident.startedAt)}</dd>
-              <dt className="text-muted-foreground">Failed checks</dt>
-              <dd className="tabular text-right font-mono">
-                {failures.length} / {windowChecks.length}
+              <dd className="text-right">
+                {incident.acknowledgedAt ? formatDateTime(incident.acknowledgedAt) : "—"}
               </dd>
-              <dt className="text-muted-foreground">Avg latency</dt>
-              <dd className="tabular text-right font-mono">{formatMs(latency.avg)}</dd>
-              <dt className="text-muted-foreground">Error codes</dt>
-              <dd className="text-right font-mono text-xs">{codes.length ? codes.map((c) => `${c.code}×${c.count}`).join(", ") : "—"}</dd>
+              <dt className="text-muted-foreground">Resolved</dt>
+              <dd className="text-right">
+                {incident.resolvedAt ? formatDateTime(incident.resolvedAt) : "—"}
+              </dd>
+              <dt className="text-muted-foreground">Duration</dt>
+              <dd className="tabular text-right font-mono">
+                {formatDuration(end - incident.startedAt)}
+              </dd>
+              <dt className="text-muted-foreground">Failed checks</dt>
+              <dd className="tabular text-right font-mono">{incident.failureCount}</dd>
+              <dt className="text-muted-foreground">Last failure</dt>
+              <dd className="text-right">
+                {incident.lastFailureAt ? formatRelative(incident.lastFailureAt) : "—"}
+              </dd>
             </dl>
+            <div className="mt-4 border-t pt-3">
+              <p className="eyebrow">Last error</p>
+              <p className="mt-1 break-words font-mono text-xs text-muted-foreground">
+                {incident.lastError ?? "No error recorded."}
+              </p>
+            </div>
           </Panel>
         </div>
       </div>

@@ -8,7 +8,8 @@ const base = "/api/monitors";
 const enc = encodeURIComponent;
 
 function requireBody<T>(body: T | null, path: string): T {
-  if (body === null) throw new ApiError("parse", "The backend returned an empty response.", { path });
+  if (body === null)
+    throw new ApiError("parse", "The backend returned an empty response.", { path });
   return body;
 }
 
@@ -24,12 +25,18 @@ export const monitorsService = {
   },
   /** POST /api/monitors */
   async create(input: MonitorInput): Promise<Monitor | null> {
-    const res = await apiRequest<MonitorDto>(base, { method: "POST", body: toMonitorRequest(input) });
+    const res = await apiRequest<MonitorDto>(base, {
+      method: "POST",
+      body: toMonitorRequest(input),
+    });
     return res ? toMonitor(res) : null;
   },
   /** PUT /api/monitors/{id} */
   async update(id: string, input: MonitorInput): Promise<Monitor | null> {
-    const res = await apiRequest<MonitorDto>(`${base}/${enc(id)}`, { method: "PUT", body: toMonitorRequest(input) });
+    const res = await apiRequest<MonitorDto>(`${base}/${enc(id)}`, {
+      method: "PUT",
+      body: toMonitorRequest(input),
+    });
     return res ? toMonitor(res) : null;
   },
   /** DELETE /api/monitors/{id} */
@@ -46,7 +53,27 @@ export const monitorsService = {
   },
   /** GET /api/monitors/{id}/checks?period= — results sorted oldest first. */
   async checks(id: string, period: Period, signal?: AbortSignal): Promise<CheckResult[]> {
-    const body = await apiRequest<ListResponse<CheckDto>>(`${base}/${enc(id)}/checks`, { query: { period }, signal });
+    const body = await apiRequest<ListResponse<CheckDto>>(`${base}/${enc(id)}/checks`, {
+      query: { period },
+      signal,
+    });
     return compact(unwrapList(body).map((c) => toCheck(c, id))).sort((a, b) => a.at - b.at);
+  },
+  /** GET /api/monitoring/checks?period= — one bulk request for every active monitor. */
+  async allChecks(period: Period, signal?: AbortSignal): Promise<CheckResult[]> {
+    const path = "/api/monitoring/checks";
+    const body = await apiRequest<ListResponse<CheckDto>>(path, { query: { period }, signal });
+    return compact(unwrapList(body).map((c) => toCheck(c, String(c.monitorId ?? "")))).sort(
+      (a, b) => a.at - b.at,
+    );
+  },
+  /** POST /api/monitors/{id}/check — run a real check now. */
+  async runCheck(id: string): Promise<CheckResult> {
+    const path = `${base}/${enc(id)}/check`;
+    const body = requireBody(await apiRequest<CheckDto>(path, { method: "POST" }), path);
+    const check = toCheck(body, id);
+    if (!check)
+      throw new ApiError("parse", "The backend returned an invalid check result.", { path });
+    return check;
   },
 };

@@ -9,7 +9,10 @@ export const Route = createFileRoute("/monitors/new")({
   head: () => ({
     meta: [
       { title: "Add monitor — API Sentinel" },
-      { name: "description", content: "Register a new API endpoint to monitor for availability and latency." },
+      {
+        name: "description",
+        content: "Register a new API endpoint to monitor for availability and latency.",
+      },
       { property: "og:title", content: "Add monitor — API Sentinel" },
       { property: "og:description", content: "Register a new API endpoint to monitor." },
       { property: "og:type", content: "website" },
@@ -26,7 +29,10 @@ function NewMonitorPage() {
     <WorkspaceGate>
       {(data) => (
         <PageContainer className="max-w-3xl">
-          <PageHeader title="Add monitor" description="Register an endpoint. You can test the connection before saving." />
+          <PageHeader
+            title="Add monitor"
+            description="Register an endpoint. You can test the connection before saving."
+          />
           <MonitorForm
             submitLabel="Save monitor"
             defaults={{
@@ -34,10 +40,10 @@ function NewMonitorPage() {
               timeoutMs: data.settings.monitoring.defaultTimeoutMs,
             }}
             onCancel={() => navigate({ to: "/monitors" })}
-            onSubmit={(input) => {
-              actions.addMonitor(input);
+            onSubmit={async (input) => {
+              await actions.addMonitor(input);
               toast.success("Monitor created", { description: `${input.name} has been added.` });
-              navigate({ to: "/monitors" });
+              await navigate({ to: "/monitors" });
             }}
           />
         </PageContainer>

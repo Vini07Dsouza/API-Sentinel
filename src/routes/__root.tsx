@@ -49,7 +49,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">This page didn't load</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          This page didn't load
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
@@ -83,11 +85,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "API Sentinel — API monitoring & incident management" },
       {
         name: "description",
-        content: "Monitor API availability, track response times and manage incidents in one place.",
+        content:
+          "Monitor API availability, track response times and manage incidents in one place.",
       },
       { name: "author", content: "API Sentinel" },
       { property: "og:title", content: "API Sentinel" },
-      { property: "og:description", content: "API monitoring and incident management for developers." },
+      {
+        property: "og:description",
+        content: "API monitoring and incident management for developers.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "theme-color", content: "#66A192" },

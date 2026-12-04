@@ -18,7 +18,8 @@ export interface RequestOptions {
 function buildUrl(base: string, path: string, query?: Record<string, QueryValue>): string {
   const url = new URL(`${base}${path.startsWith("/") ? path : `/${path}`}`);
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== null && value !== undefined && value !== "") url.searchParams.set(key, String(value));
+    if (value !== null && value !== undefined && value !== "")
+      url.searchParams.set(key, String(value));
   }
   return url.toString();
 }
@@ -44,9 +45,18 @@ function fieldErrorsFrom(body: SpringErrorDto | null): Record<string, string> {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T | null> {
   const base = getApiBaseUrl();
   if (!base) {
-    throw new ApiError("not_configured", "The backend URL (VITE_API_BASE_URL) is not set.", { path });
+    throw new ApiError("not_configured", "The backend URL (VITE_API_BASE_URL) is not set.", {
+      path,
+    });
   }
-  const { method = "GET", body, query, signal, timeoutMs = DEFAULT_TIMEOUT_MS, auth = true } = options;
+  const {
+    method = "GET",
+    body,
+    query,
+    signal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    auth = true,
+  } = options;
 
   const headers = new Headers({ Accept: "application/json" });
   if (body !== undefined) headers.set("Content-Type", "application/json");
@@ -73,7 +83,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       signal: controller.signal,
     });
   } catch (err) {
-    if (timedOut) throw new ApiError("timeout", `The backend didn't respond within ${timeoutMs / 1000}s.`, { path });
+    if (timedOut)
+      throw new ApiError("timeout", `The backend didn't respond within ${timeoutMs / 1000}s.`, {
+        path,
+      });
     if (signal?.aborted) throw err;
     throw new ApiError("network", "Couldn't reach the backend.", { path });
   } finally {
@@ -87,7 +100,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     try {
       parsed = JSON.parse(text);
     } catch {
-      if (response.ok) throw new ApiError("parse", "The backend returned a response that isn't JSON.", { status: response.status, path });
+      if (response.ok)
+        throw new ApiError("parse", "The backend returned a response that isn't JSON.", {
+          status: response.status,
+          path,
+        });
     }
   }
 
@@ -97,14 +114,28 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     const opts = { status, path, fieldErrors: fieldErrorsFrom(errBody) };
     if (status === 401) {
       if (auth) clearSession();
-      throw new ApiError("unauthorized", messageFrom(errBody, "Your session has expired. Please sign in again."), opts);
+      throw new ApiError(
+        "unauthorized",
+        messageFrom(errBody, "Your session has expired. Please sign in again."),
+        opts,
+      );
     }
-    if (status === 403) throw new ApiError("forbidden", messageFrom(errBody, "You don't have access to this."), opts);
+    if (status === 403)
+      throw new ApiError("forbidden", messageFrom(errBody, "You don't have access to this."), opts);
     if (status === 404) throw new ApiError("not_found", messageFrom(errBody, "Not found."), opts);
     if (status === 400 || status === 409 || status === 422) {
-      throw new ApiError("validation", messageFrom(errBody, "The backend rejected the request."), opts);
+      throw new ApiError(
+        "validation",
+        messageFrom(errBody, "The backend rejected the request."),
+        opts,
+      );
     }
-    if (status >= 500) throw new ApiError("server", messageFrom(errBody, `The backend returned an error (${status}).`), opts);
+    if (status >= 500)
+      throw new ApiError(
+        "server",
+        messageFrom(errBody, `The backend returned an error (${status}).`),
+        opts,
+      );
     throw new ApiError("http", messageFrom(errBody, `Request failed with status ${status}.`), opts);
   }
 

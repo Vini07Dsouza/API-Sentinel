@@ -26,7 +26,9 @@ function read(): LocalPreferences {
   if (raw !== cachedRaw) {
     cachedRaw = raw;
     try {
-      cached = raw ? { ...DEFAULT_PREFERENCES, ...(JSON.parse(raw) as Partial<LocalPreferences>) } : DEFAULT_PREFERENCES;
+      cached = raw
+        ? { ...DEFAULT_PREFERENCES, ...(JSON.parse(raw) as Partial<LocalPreferences>) }
+        : DEFAULT_PREFERENCES;
     } catch {
       cached = DEFAULT_PREFERENCES;
     }

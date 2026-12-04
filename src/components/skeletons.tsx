@@ -16,7 +16,11 @@ export function StatCardSkeleton() {
 
 export function ChartSkeleton({ className }: { className?: string }) {
   return (
-    <div role="status" aria-label="Loading chart" className={cn("flex h-64 items-end gap-2 px-2", className)}>
+    <div
+      role="status"
+      aria-label="Loading chart"
+      className={cn("flex h-64 items-end gap-2 px-2", className)}
+    >
       {[40, 65, 50, 80, 55, 70, 45, 85, 60, 75, 50, 68].map((h, i) => (
         <Skeleton key={i} className="flex-1 rounded-sm" style={{ height: `${h}%` }} />
       ))}

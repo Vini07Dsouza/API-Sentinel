@@ -1,5 +1,5 @@
 // Pure calculations over real check results returned by the backend.
-import type { CheckResult, Period } from "@/lib/types";
+import type { CheckResult, Monitor, MonitorStatus, Period, Settings } from "@/lib/types";
 
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
@@ -55,4 +55,54 @@ export function failureDistribution(checks: CheckResult[]): { code: string; coun
 
 export function checksInWindow(checks: CheckResult[], from: number, to = Date.now()) {
   return checks.filter((c) => c.at >= from && c.at <= to);
+}
+
+/** One point on a time-series chart. Empty buckets keep `t` but have null metrics. */
+export interface MetricBucket {
+  t: number;
+  uptime: number | null;
+  avgMs: number | null;
+  maxMs: number | null;
+  count: number;
+}
+
+/** Groups checks into fixed-size buckets between `from` and `to` (oldest first). */
+export function bucketize(
+  checks: CheckResult[],
+  from: number,
+  to: number,
+  bucketMs: number,
+): MetricBucket[] {
+  if (bucketMs <= 0 || to <= from) return [];
+  const count = Math.max(1, Math.ceil((to - from) / bucketMs));
+  const groups: CheckResult[][] = Array.from({ length: count }, () => []);
+  for (const c of checks) {
+    if (c.at < from || c.at > to) continue;
+    const index = Math.min(count - 1, Math.floor((c.at - from) / bucketMs));
+    groups[index]?.push(c);
+  }
+  return groups.map((group, i) => {
+    const stats = latencyStats(group);
+    return {
+      t: from + i * bucketMs,
+      uptime: uptimePercent(group),
+      avgMs: stats.avg,
+      maxMs: stats.max,
+      count: group.length,
+    };
+  });
+}
+
+/** Current status derived from the latest check, matching the backend's warning threshold rule. */
+export function deriveStatus(
+  monitor: Monitor,
+  latest: CheckResult | null | undefined,
+  thresholds: Settings["thresholds"],
+): MonitorStatus {
+  if (monitor.paused) return "paused";
+  if (!latest) return monitor.status;
+  if (!latest.ok) return "down";
+  if (latest.responseMs !== null && latest.responseMs > thresholds.latencyWarningMs)
+    return "degraded";
+  return "operational";
 }

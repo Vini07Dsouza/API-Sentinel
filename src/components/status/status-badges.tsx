@@ -19,7 +19,12 @@ export function StatusDot({ status, className }: { status: MonitorStatus; classN
   return (
     <span
       aria-hidden
-      className={cn("inline-block size-2 shrink-0 rounded-full", meta.dot, pulse && "status-dot-pulse", className)}
+      className={cn(
+        "inline-block size-2 shrink-0 rounded-full",
+        meta.dot,
+        pulse && "status-dot-pulse",
+        className,
+      )}
     />
   );
 }
@@ -34,7 +39,10 @@ export function MonitorStatusBadge({ status }: { status: MonitorStatus }) {
   );
 }
 
-const SEVERITY_META: Record<IncidentSeverity, { label: string; variant: NonNullable<BadgeProps["variant"]> }> = {
+const SEVERITY_META: Record<
+  IncidentSeverity,
+  { label: string; variant: NonNullable<BadgeProps["variant"]> }
+> = {
   critical: { label: "Critical", variant: "danger" },
   major: { label: "Major", variant: "warning" },
   minor: { label: "Minor", variant: "info" },
@@ -45,7 +53,10 @@ export function SeverityBadge({ severity }: { severity: IncidentSeverity }) {
   return <Badge variant={meta.variant}>{meta.label}</Badge>;
 }
 
-const INCIDENT_STATUS_META: Record<IncidentStatus, { label: string; variant: NonNullable<BadgeProps["variant"]> }> = {
+const INCIDENT_STATUS_META: Record<
+  IncidentStatus,
+  { label: string; variant: NonNullable<BadgeProps["variant"]> }
+> = {
   open: { label: "Open", variant: "danger" },
   acknowledged: { label: "Acknowledged", variant: "warning" },
   resolved: { label: "Resolved", variant: "success" },

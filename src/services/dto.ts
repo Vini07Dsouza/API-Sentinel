@@ -57,7 +57,8 @@ export interface AuthResponseDto {
 }
 
 // ---- Monitors ----
-export type MonitorStatusDto = "OPERATIONAL" | "UP" | "DEGRADED" | "DOWN" | "PAUSED" | "PENDING" | "UNKNOWN";
+export type MonitorStatusDto =
+  "OPERATIONAL" | "UP" | "DEGRADED" | "DOWN" | "PAUSED" | "PENDING" | "UNKNOWN";
 export type AuthTypeDto = "NONE" | "BEARER" | "BASIC" | "API_KEY";
 
 export interface MonitorDto {
@@ -125,6 +126,9 @@ export interface IncidentDto {
   startedAt: Timestamp;
   acknowledgedAt?: Timestamp | null;
   resolvedAt?: Timestamp | null;
+  failureCount?: number;
+  lastFailureAt?: Timestamp | null;
+  lastError?: string | null;
   events?: IncidentEventDto[] | null;
 }
 
@@ -140,6 +144,27 @@ export interface AnalyticsOverviewDto {
   averageResponseTimeMs?: number | null;
   minResponseTimeMs?: number | null;
   maxResponseTimeMs?: number | null;
+  totalChecks?: number;
+  successfulChecks?: number;
+  failedChecks?: number;
+}
+
+export interface ComparisonDto {
+  monitorId: number | string;
+  monitorName: string;
+  status?: string | null;
+  uptimePercentage?: number | null;
+  averageResponseTimeMs?: number | null;
+  minResponseTimeMs?: number | null;
+  maxResponseTimeMs?: number | null;
+  p95ResponseTimeMs?: number | null;
+  failures?: number;
+  checks?: number;
+}
+
+export interface FailureDistributionDto {
+  code: string;
+  count: number;
 }
 
 export interface UptimePointDto {
@@ -152,4 +177,49 @@ export interface LatencyPointDto {
   averageResponseTimeMs: number | null;
   minResponseTimeMs?: number | null;
   maxResponseTimeMs?: number | null;
+}
+
+// ---- Settings ----
+export interface SettingsDto {
+  account: {
+    name: string;
+    email: string;
+    company?: string | null;
+    timezone?: string | null;
+  };
+  notifications: {
+    email?: boolean;
+    slack?: boolean;
+    slackWebhook?: string | null;
+    sms?: boolean;
+    phone?: string | null;
+    onIncidentOpened?: boolean;
+    onIncidentResolved?: boolean;
+    onDegraded?: boolean;
+    weeklyReport?: boolean;
+  };
+  thresholds: {
+    latencyWarningMs?: number;
+    latencyCriticalMs?: number;
+    consecutiveFailures?: number;
+    uptimeTarget?: number;
+  };
+  monitoring: {
+    defaultIntervalSeconds?: number;
+    defaultTimeoutMs?: number;
+    followRedirects?: boolean;
+    region?: string | null;
+  };
+}
+
+// ---- Notifications ----
+export interface NotificationDto {
+  id: number | string;
+  kind?: string | null;
+  title?: string | null;
+  body?: string | null;
+  incidentId?: number | string | null;
+  endpointId?: number | string | null;
+  read?: boolean;
+  createdAt: Timestamp;
 }

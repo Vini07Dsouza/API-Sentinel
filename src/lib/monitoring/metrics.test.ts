@@ -22,7 +22,11 @@ describe("uptime and latency", () => {
     expect(uptimePercent([])).toBeNull();
   });
   it("ignores timeouts when computing latency", () => {
-    const stats = latencyStats([check({ responseMs: 100 }), check({ responseMs: 300 }), check({ ok: false, responseMs: null })]);
+    const stats = latencyStats([
+      check({ responseMs: 100 }),
+      check({ responseMs: 300 }),
+      check({ ok: false, responseMs: null }),
+    ]);
     expect(stats).toMatchObject({ avg: 200, min: 100, max: 300 });
   });
   it("groups failures by status code with timeouts labelled", () => {

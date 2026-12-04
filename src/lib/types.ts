@@ -83,6 +83,9 @@ export interface Incident {
   startedAt: number;
   acknowledgedAt: number | null;
   resolvedAt: number | null;
+  failureCount: number;
+  lastFailureAt: number | null;
+  lastError: string | null;
   events: IncidentEvent[];
 }
 
@@ -99,6 +102,9 @@ export interface AnalyticsOverview {
   avgResponseMs: number | null;
   minResponseMs: number | null;
   maxResponseMs: number | null;
+  totalChecks: number;
+  successfulChecks: number;
+  failedChecks: number;
 }
 
 export interface UptimePoint {
@@ -113,6 +119,25 @@ export interface LatencyPoint {
   maxMs: number | null;
 }
 
+/** Per-endpoint comparison row returned by `/api/analytics/comparison`. */
+export interface EndpointComparison {
+  monitorId: string;
+  monitorName: string;
+  status: MonitorStatus;
+  uptimePercent: number | null;
+  avgMs: number | null;
+  minMs: number | null;
+  maxMs: number | null;
+  p95Ms: number | null;
+  failures: number;
+  checks: number;
+}
+
+export interface FailureBucket {
+  code: string;
+  count: number;
+}
+
 export interface AuthUser {
   id: string | null;
   name: string | null;
@@ -124,6 +149,73 @@ export interface AuthSession {
   user: AuthUser | null;
   /** Epoch ms; null when the backend doesn't say. */
   expiresAt: number | null;
+}
+
+export interface SettingsAccount {
+  name: string;
+  email: string;
+  company: string;
+  timezone: string;
+}
+
+export interface SettingsNotifications {
+  email: boolean;
+  slack: boolean;
+  slackWebhook: string;
+  sms: boolean;
+  phone: string;
+  onIncidentOpened: boolean;
+  onIncidentResolved: boolean;
+  onDegraded: boolean;
+  weeklyReport: boolean;
+}
+
+export interface SettingsThresholds {
+  latencyWarningMs: number;
+  latencyCriticalMs: number;
+  consecutiveFailures: number;
+  uptimeTarget: number;
+}
+
+export interface SettingsMonitoring {
+  defaultIntervalSeconds: number;
+  defaultTimeoutMs: number;
+  followRedirects: boolean;
+  region: string;
+}
+
+/** Workspace settings stored by the backend (`/api/settings`). */
+export interface Settings {
+  account: SettingsAccount;
+  notifications: SettingsNotifications;
+  thresholds: SettingsThresholds;
+  monitoring: SettingsMonitoring;
+}
+
+export type NotificationKind = "incident" | "degraded" | "recovery" | "system";
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  incidentId: string | null;
+  monitorId: string | null;
+  read: boolean;
+  at: number;
+}
+
+/** Workspace collections every page reads through `WorkspaceGate`. */
+export interface WorkspaceData {
+  monitors: Monitor[];
+  incidents: Incident[];
+  notifications: AppNotification[];
+  settings: Settings;
+}
+
+/** Workspace plus bulk check history, for the views that actually render checks. */
+export interface AppData extends WorkspaceData {
+  checks: CheckResult[];
 }
 
 /** Preferences kept in this browser only (no backend endpoint yet). */

@@ -14,12 +14,20 @@ export function AppHeader() {
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 sm:px-4">
       <SidebarTrigger aria-label="Toggle navigation" />
       <Separator orientation="vertical" className="mx-1 h-5" />
-      <Link to="/" className="flex min-w-0 items-center gap-2 md:hidden" aria-label="API Sentinel home">
+      <Link
+        to="/"
+        className="flex min-w-0 items-center gap-2 md:hidden"
+        aria-label="API Sentinel home"
+      >
         <Logo className="size-6" />
         <span className="truncate text-sm font-semibold tracking-tight">API Sentinel</span>
       </Link>
       {!configured ? (
-        <Badge variant="warning" className="hidden sm:inline-flex" title="Set VITE_API_BASE_URL to connect your backend">
+        <Badge
+          variant="warning"
+          className="hidden sm:inline-flex"
+          title="Set VITE_API_BASE_URL to connect your backend"
+        >
           <Unplug className="size-3" /> Backend not connected
         </Badge>
       ) : null}

@@ -2,22 +2,44 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, SearchX } from "lucide-react";
 
-import { EmptyState, PageContainer, PageHeader, Panel, WorkspaceGate } from "@/components/layout/page";
+import {
+  EmptyState,
+  PageContainer,
+  PageHeader,
+  Panel,
+  WorkspaceGate,
+} from "@/components/layout/page";
 import { IncidentStatusBadge, SeverityBadge } from "@/components/status/status-badges";
 import { IncidentActions } from "@/components/incidents/incident-actions";
 import { Timeline } from "@/components/incidents/timeline";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatDuration, formatRelative } from "@/lib/format";
-import type { AppData, IncidentSeverity } from "@/lib/types";
+import type { IncidentSeverity, WorkspaceData } from "@/lib/types";
 
 export const Route = createFileRoute("/incidents/")({
   head: () => ({
     meta: [
       { title: "Incidents — API Sentinel" },
-      { name: "description", content: "Track, acknowledge and resolve API incidents with a full history timeline." },
+      {
+        name: "description",
+        content: "Track, acknowledge and resolve API incidents with a full history timeline.",
+      },
       { property: "og:title", content: "Incidents — API Sentinel" },
       { property: "og:description", content: "Track, acknowledge and resolve API incidents." },
       { property: "og:type", content: "website" },
@@ -33,11 +55,14 @@ function IncidentsPage() {
 
 type View = "active" | "resolved" | "all";
 
-function IncidentsView({ data }: { data: AppData }) {
+function IncidentsView({ data }: { data: WorkspaceData }) {
   const [view, setView] = useState<View>("active");
   const [severity, setSeverity] = useState<IncidentSeverity | "all">("all");
   const now = Date.now();
-  const monitorName = useMemo(() => new Map(data.monitors.map((m) => [m.id, m.name])), [data.monitors]);
+  const monitorName = useMemo(
+    () => new Map(data.monitors.map((m) => [m.id, m.name])),
+    [data.monitors],
+  );
 
   const counts = {
     active: data.incidents.filter((i) => i.status !== "resolved").length,
@@ -46,7 +71,9 @@ function IncidentsView({ data }: { data: AppData }) {
   };
 
   const rows = data.incidents
-    .filter((i) => (view === "all" ? true : view === "active" ? i.status !== "resolved" : i.status === "resolved"))
+    .filter((i) =>
+      view === "all" ? true : view === "active" ? i.status !== "resolved" : i.status === "resolved",
+    )
     .filter((i) => severity === "all" || i.severity === severity)
     .sort((a, b) => b.startedAt - a.startedAt);
 
@@ -65,7 +92,10 @@ function IncidentsView({ data }: { data: AppData }) {
 
   return (
     <PageContainer>
-      <PageHeader title="Incidents" description={`${counts.active} active · ${counts.resolved} resolved`} />
+      <PageHeader
+        title="Incidents"
+        description={`${counts.active} active · ${counts.resolved} resolved`}
+      />
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel className="xl:col-span-2" bodyClassName="p-0">
@@ -77,7 +107,10 @@ function IncidentsView({ data }: { data: AppData }) {
                 <TabsTrigger value="all">All</TabsTrigger>
               </TabsList>
             </Tabs>
-            <Select value={severity} onValueChange={(v) => setSeverity(v as IncidentSeverity | "all")}>
+            <Select
+              value={severity}
+              onValueChange={(v) => setSeverity(v as IncidentSeverity | "all")}
+            >
               <SelectTrigger className="sm:w-40" aria-label="Filter by severity">
                 <SelectValue />
               </SelectTrigger>
@@ -92,9 +125,17 @@ function IncidentsView({ data }: { data: AppData }) {
 
           {rows.length === 0 ? (
             view === "active" && severity === "all" ? (
-              <EmptyState icon={CheckCircle2} title="No active incidents" description="All monitored endpoints are healthy." />
+              <EmptyState
+                icon={CheckCircle2}
+                title="No active incidents"
+                description="All monitored endpoints are healthy."
+              />
             ) : (
-              <EmptyState icon={SearchX} title="No incidents match" description="Try another filter." />
+              <EmptyState
+                icon={SearchX}
+                title="No incidents match"
+                description="Try another filter."
+              />
             )
           ) : (
             <Table className="min-w-[820px]">
@@ -128,7 +169,9 @@ function IncidentsView({ data }: { data: AppData }) {
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {formatDateTime(incident.startedAt)}
-                      <span className="block text-[0.7rem]">{formatRelative(incident.startedAt)}</span>
+                      <span className="block text-[0.7rem]">
+                        {formatRelative(incident.startedAt)}
+                      </span>
                     </TableCell>
                     <TableCell className="tabular font-mono text-xs">
                       {formatDuration((incident.resolvedAt ?? now) - incident.startedAt)}
@@ -140,7 +183,11 @@ function IncidentsView({ data }: { data: AppData }) {
                       <div className="flex justify-end gap-2">
                         <IncidentActions incident={incident} />
                         <Button asChild variant="ghost" size="sm">
-                          <Link to="/incidents/$incidentId" params={{ incidentId: incident.id }} aria-label={`View ${incident.title}`}>
+                          <Link
+                            to="/incidents/$incidentId"
+                            params={{ incidentId: incident.id }}
+                            aria-label={`View ${incident.title}`}
+                          >
                             <ArrowRight />
                           </Link>
                         </Button>
@@ -167,7 +214,8 @@ function IncidentsView({ data }: { data: AppData }) {
                     params={{ incidentId: incident.id }}
                     className="hover:text-primary focus-visible:text-primary focus-visible:outline-none"
                   >
-                    {monitorName.get(incident.monitorId) ?? "Deleted monitor"} {event.type === "opened" ? "went down" : "recovered"}
+                    {monitorName.get(incident.monitorId) ?? "Deleted monitor"}{" "}
+                    {event.type === "opened" ? "went down" : "recovered"}
                   </Link>
                 ),
               }))}

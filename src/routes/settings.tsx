@@ -6,11 +6,18 @@ import { z } from "zod";
 import { toast } from "sonner";
 
 import { PageContainer, PageHeader, Panel, WorkspaceGate } from "@/components/layout/page";
+import { toApiError } from "@/components/api-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
@@ -26,15 +33,21 @@ import {
 import { INTERVAL_OPTIONS } from "@/components/monitors/monitor-form";
 import { useSentinel } from "@/lib/store/sentinel-store";
 import { formatInterval } from "@/lib/format";
-import type { AppData, Settings } from "@/lib/types";
+import type { Settings, WorkspaceData } from "@/lib/types";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
       { title: "Settings — API Sentinel" },
-      { name: "description", content: "Account, notification, alert threshold and monitoring preferences." },
+      {
+        name: "description",
+        content: "Account, notification, alert threshold and monitoring preferences.",
+      },
       { property: "og:title", content: "Settings — API Sentinel" },
-      { property: "og:description", content: "Account, notification, alert threshold and monitoring preferences." },
+      {
+        property: "og:description",
+        content: "Account, notification, alert threshold and monitoring preferences.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -46,7 +59,16 @@ function SettingsPage() {
   return <WorkspaceGate>{(data) => <SettingsView data={data} />}</WorkspaceGate>;
 }
 
-const TIMEZONES = ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Asia/Kolkata", "Asia/Singapore", "Australia/Sydney"];
+const TIMEZONES = [
+  "UTC",
+  "Europe/London",
+  "Europe/Berlin",
+  "America/New_York",
+  "America/Los_Angeles",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Australia/Sydney",
+];
 const REGIONS = [
   { value: "eu-west", label: "EU West (Ireland)" },
   { value: "us-east", label: "US East (Virginia)" },
@@ -54,11 +76,14 @@ const REGIONS = [
   { value: "ap-south", label: "Asia Pacific (Mumbai)" },
 ];
 
-function SettingsView({ data }: { data: AppData }) {
+function SettingsView({ data }: { data: WorkspaceData }) {
   const [tab, setTab] = useState("account");
   return (
     <PageContainer className="max-w-4xl">
-      <PageHeader title="Settings" description="Manage your account and how API Sentinel monitors and alerts." />
+      <PageHeader
+        title="Settings"
+        description="Manage your account and how API Sentinel monitors and alerts."
+      />
       <Tabs value={tab} onValueChange={setTab}>
         <div className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <TabsList>
@@ -82,14 +107,26 @@ function SettingsView({ data }: { data: AppData }) {
           <MonitoringForm settings={data.settings} />
         </TabsContent>
         <TabsContent value="data">
-          <DataPanel isSample={data.isSampleData} />
+          <DataPanel />
         </TabsContent>
       </Tabs>
     </PageContainer>
   );
 }
 
-function Row({ id, label, hint, error, children }: { id: string; label: string; hint?: string | undefined; error?: string | undefined; children: ReactNode }) {
+function Row({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: string | undefined;
+  error?: string | undefined;
+  children: ReactNode;
+}) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -128,31 +165,62 @@ function SwitchRow<T extends FieldValues>({
       <Controller
         control={control}
         name={name}
-        render={({ field }) => <Switch id={id} checked={!!field.value} onCheckedChange={field.onChange} />}
+        render={({ field }) => (
+          <Switch id={id} checked={!!field.value} onCheckedChange={field.onChange} />
+        )}
       />
     </div>
   );
 }
 
-function FormFooter({ dirty, onReset }: { dirty: boolean; onReset: () => void }) {
+function FormFooter({
+  dirty,
+  saving,
+  error,
+  onReset,
+}: {
+  dirty: boolean;
+  saving?: boolean;
+  error?: string | null;
+  onReset: () => void;
+}) {
   return (
-    <div className="mt-5 flex justify-end gap-2 border-t pt-4">
-      <Button type="button" variant="ghost" disabled={!dirty} onClick={onReset}>
-        Discard
-      </Button>
-      <Button type="submit" disabled={!dirty}>
-        Save changes
-      </Button>
+    <div className="mt-5 border-t pt-4">
+      {error ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" disabled={!dirty || saving} onClick={onReset}>
+          Discard
+        </Button>
+        <Button type="submit" disabled={!dirty || saving}>
+          {saving ? "Saving…" : "Save changes"}
+        </Button>
+      </div>
     </div>
   );
 }
 
 function useSaveSection<K extends keyof Settings>(settings: Settings, key: K) {
   const { actions } = useSentinel();
-  return (values: Settings[K]) => {
-    actions.updateSettings({ ...settings, [key]: values });
-    toast.success("Settings saved");
+  const [error, setError] = useState<string | null>(null);
+  const save = async (values: Settings[K]) => {
+    setError(null);
+    try {
+      await actions.updateSettings({ ...settings, [key]: values });
+      toast.success("Settings saved");
+    } catch (err) {
+      const message = toApiError(err).message;
+      setError(message);
+      toast.error("Settings weren't saved", { description: message });
+    }
   };
+  return { save, error };
 }
 
 const accountSchema = z.object({
@@ -163,8 +231,11 @@ const accountSchema = z.object({
 });
 
 function AccountForm({ settings }: { settings: Settings }) {
-  const save = useSaveSection(settings, "account");
-  const form = useForm<Settings["account"]>({ resolver: zodResolver(accountSchema), values: settings.account });
+  const { save, error } = useSaveSection(settings, "account");
+  const form = useForm<Settings["account"]>({
+    resolver: zodResolver(accountSchema),
+    values: settings.account,
+  });
   const { register, handleSubmit, formState, control, reset } = form;
   return (
     <form onSubmit={handleSubmit(save)} noValidate>
@@ -174,7 +245,12 @@ function AccountForm({ settings }: { settings: Settings }) {
             <Input id="acc-name" aria-invalid={!!formState.errors.name} {...register("name")} />
           </Row>
           <Row id="acc-email" label="Email" error={formState.errors.email?.message}>
-            <Input id="acc-email" type="email" aria-invalid={!!formState.errors.email} {...register("email")} />
+            <Input
+              id="acc-email"
+              type="email"
+              aria-invalid={!!formState.errors.email}
+              {...register("email")}
+            />
           </Row>
           <Row id="acc-company" label="Team or company">
             <Input id="acc-company" {...register("company")} />
@@ -200,7 +276,12 @@ function AccountForm({ settings }: { settings: Settings }) {
             />
           </Row>
         </div>
-        <FormFooter dirty={formState.isDirty} onReset={() => reset(settings.account)} />
+        <FormFooter
+          dirty={formState.isDirty}
+          saving={formState.isSubmitting}
+          error={error}
+          onReset={() => reset(settings.account)}
+        />
       </Panel>
     </form>
   );
@@ -220,7 +301,11 @@ const notificationsSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.slack && !/^https:\/\/hooks\.slack\.com\//.test(v.slackWebhook)) {
-      ctx.addIssue({ code: "custom", path: ["slackWebhook"], message: "Enter a Slack webhook URL (https://hooks.slack.com/…)" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["slackWebhook"],
+        message: "Enter a Slack webhook URL (https://hooks.slack.com/…)",
+      });
     }
     if (v.sms && !/^\+?[0-9 ()-]{7,20}$/.test(v.phone)) {
       ctx.addIssue({ code: "custom", path: ["phone"], message: "Enter a valid phone number" });
@@ -228,8 +313,11 @@ const notificationsSchema = z
   });
 
 function NotificationsForm({ settings }: { settings: Settings }) {
-  const save = useSaveSection(settings, "notifications");
-  const form = useForm<Settings["notifications"]>({ resolver: zodResolver(notificationsSchema), values: settings.notifications });
+  const { save, error } = useSaveSection(settings, "notifications");
+  const form = useForm<Settings["notifications"]>({
+    resolver: zodResolver(notificationsSchema),
+    values: settings.notifications,
+  });
   const { register, handleSubmit, formState, control, reset, watch } = form;
   const slack = watch("slack");
   const sms = watch("sms");
@@ -237,23 +325,54 @@ function NotificationsForm({ settings }: { settings: Settings }) {
     <form onSubmit={handleSubmit(save)} noValidate className="space-y-4">
       <Panel title="Channels" description="Where alerts are delivered.">
         <div className="divide-y">
-          <SwitchRow control={control} name="email" label="Email" description={`Sent to ${settings.account.email}`} />
+          <SwitchRow
+            control={control}
+            name="email"
+            label="Email"
+            description={`Sent to ${settings.account.email}`}
+          />
           <div>
-            <SwitchRow control={control} name="slack" label="Slack" description="Post alerts to a Slack channel via webhook." />
+            <SwitchRow
+              control={control}
+              name="slack"
+              label="Slack"
+              description="Post alerts to a Slack channel via webhook."
+            />
             {slack ? (
               <div className="pb-3">
-                <Row id="slack-webhook" label="Webhook URL" error={formState.errors.slackWebhook?.message}>
-                  <Input id="slack-webhook" className="font-mono" placeholder="https://hooks.slack.com/services/…" aria-invalid={!!formState.errors.slackWebhook} {...register("slackWebhook")} />
+                <Row
+                  id="slack-webhook"
+                  label="Webhook URL"
+                  error={formState.errors.slackWebhook?.message}
+                >
+                  <Input
+                    id="slack-webhook"
+                    className="font-mono"
+                    placeholder="https://hooks.slack.com/services/…"
+                    aria-invalid={!!formState.errors.slackWebhook}
+                    {...register("slackWebhook")}
+                  />
                 </Row>
               </div>
             ) : null}
           </div>
           <div>
-            <SwitchRow control={control} name="sms" label="SMS" description="Text messages for critical incidents." />
+            <SwitchRow
+              control={control}
+              name="sms"
+              label="SMS"
+              description="Text messages for critical incidents."
+            />
             {sms ? (
               <div className="pb-3">
                 <Row id="sms-phone" label="Phone number" error={formState.errors.phone?.message}>
-                  <Input id="sms-phone" type="tel" placeholder="+1 555 010 0100" aria-invalid={!!formState.errors.phone} {...register("phone")} />
+                  <Input
+                    id="sms-phone"
+                    type="tel"
+                    placeholder="+1 555 010 0100"
+                    aria-invalid={!!formState.errors.phone}
+                    {...register("phone")}
+                  />
                 </Row>
               </div>
             ) : null}
@@ -262,12 +381,37 @@ function NotificationsForm({ settings }: { settings: Settings }) {
       </Panel>
       <Panel title="Events" description="Which events generate notifications.">
         <div className="divide-y">
-          <SwitchRow control={control} name="onIncidentOpened" label="Incident opened" description="An endpoint fails its checks." />
-          <SwitchRow control={control} name="onIncidentResolved" label="Incident resolved" description="An endpoint recovers or an incident is closed." />
-          <SwitchRow control={control} name="onDegraded" label="Degraded performance" description="Response time exceeds the warning threshold." />
-          <SwitchRow control={control} name="weeklyReport" label="Weekly uptime report" description="Summary every Monday." />
+          <SwitchRow
+            control={control}
+            name="onIncidentOpened"
+            label="Incident opened"
+            description="An endpoint fails its checks."
+          />
+          <SwitchRow
+            control={control}
+            name="onIncidentResolved"
+            label="Incident resolved"
+            description="An endpoint recovers or an incident is closed."
+          />
+          <SwitchRow
+            control={control}
+            name="onDegraded"
+            label="Degraded performance"
+            description="Response time exceeds the warning threshold."
+          />
+          <SwitchRow
+            control={control}
+            name="weeklyReport"
+            label="Weekly uptime report"
+            description="Summary every Monday."
+          />
         </div>
-        <FormFooter dirty={formState.isDirty} onReset={() => reset(settings.notifications)} />
+        <FormFooter
+          dirty={formState.isDirty}
+          saving={formState.isSubmitting}
+          error={error}
+          onReset={() => reset(settings.notifications)}
+        />
       </Panel>
     </form>
   );
@@ -286,28 +430,80 @@ const thresholdsSchema = z
   });
 
 function ThresholdsForm({ settings }: { settings: Settings }) {
-  const save = useSaveSection(settings, "thresholds");
-  const form = useForm<Settings["thresholds"]>({ resolver: zodResolver(thresholdsSchema), values: settings.thresholds });
+  const { save, error } = useSaveSection(settings, "thresholds");
+  const form = useForm<Settings["thresholds"]>({
+    resolver: zodResolver(thresholdsSchema),
+    values: settings.thresholds,
+  });
   const { register, handleSubmit, formState, reset } = form;
   const e = formState.errors;
   return (
     <form onSubmit={handleSubmit(save)} noValidate>
       <Panel title="Alert thresholds" description="When an endpoint counts as degraded or down.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Row id="th-warn" label="Degraded above (ms)" hint="Marks a monitor as degraded" error={e.latencyWarningMs?.message}>
-            <Input id="th-warn" type="number" inputMode="numeric" aria-invalid={!!e.latencyWarningMs} {...register("latencyWarningMs")} />
+          <Row
+            id="th-warn"
+            label="Degraded above (ms)"
+            hint="Marks a monitor as degraded"
+            error={e.latencyWarningMs?.message}
+          >
+            <Input
+              id="th-warn"
+              type="number"
+              inputMode="numeric"
+              aria-invalid={!!e.latencyWarningMs}
+              {...register("latencyWarningMs")}
+            />
           </Row>
-          <Row id="th-crit" label="Critical above (ms)" hint="Escalates latency alerts" error={e.latencyCriticalMs?.message}>
-            <Input id="th-crit" type="number" inputMode="numeric" aria-invalid={!!e.latencyCriticalMs} {...register("latencyCriticalMs")} />
+          <Row
+            id="th-crit"
+            label="Critical above (ms)"
+            hint="Escalates latency alerts"
+            error={e.latencyCriticalMs?.message}
+          >
+            <Input
+              id="th-crit"
+              type="number"
+              inputMode="numeric"
+              aria-invalid={!!e.latencyCriticalMs}
+              {...register("latencyCriticalMs")}
+            />
           </Row>
-          <Row id="th-fail" label="Consecutive failures before incident" error={e.consecutiveFailures?.message}>
-            <Input id="th-fail" type="number" inputMode="numeric" aria-invalid={!!e.consecutiveFailures} {...register("consecutiveFailures")} />
+          <Row
+            id="th-fail"
+            label="Consecutive failures before incident"
+            error={e.consecutiveFailures?.message}
+          >
+            <Input
+              id="th-fail"
+              type="number"
+              inputMode="numeric"
+              aria-invalid={!!e.consecutiveFailures}
+              {...register("consecutiveFailures")}
+            />
           </Row>
-          <Row id="th-uptime" label="Uptime target (%)" hint="Used for SLO indicators" error={e.uptimeTarget?.message}>
-            <Input id="th-uptime" type="number" step="0.01" inputMode="decimal" aria-invalid={!!e.uptimeTarget} {...register("uptimeTarget")} />
+          <Row
+            id="th-uptime"
+            label="Uptime target (%)"
+            hint="Used for SLO indicators"
+            error={e.uptimeTarget?.message}
+          >
+            <Input
+              id="th-uptime"
+              type="number"
+              step="0.01"
+              inputMode="decimal"
+              aria-invalid={!!e.uptimeTarget}
+              {...register("uptimeTarget")}
+            />
           </Row>
         </div>
-        <FormFooter dirty={formState.isDirty} onReset={() => reset(settings.thresholds)} />
+        <FormFooter
+          dirty={formState.isDirty}
+          saving={formState.isSubmitting}
+          error={error}
+          onReset={() => reset(settings.thresholds)}
+        />
       </Panel>
     </form>
   );
@@ -315,14 +511,21 @@ function ThresholdsForm({ settings }: { settings: Settings }) {
 
 const monitoringSchema = z.object({
   defaultIntervalSeconds: z.coerce.number().int().min(30),
-  defaultTimeoutMs: z.coerce.number().int().min(1000, "Minimum 1000 ms").max(30000, "Maximum 30000 ms"),
+  defaultTimeoutMs: z.coerce
+    .number()
+    .int()
+    .min(1000, "Minimum 1000 ms")
+    .max(30000, "Maximum 30000 ms"),
   followRedirects: z.boolean(),
   region: z.string().min(1),
 });
 
 function MonitoringForm({ settings }: { settings: Settings }) {
-  const save = useSaveSection(settings, "monitoring");
-  const form = useForm<Settings["monitoring"]>({ resolver: zodResolver(monitoringSchema), values: settings.monitoring });
+  const { save, error } = useSaveSection(settings, "monitoring");
+  const form = useForm<Settings["monitoring"]>({
+    resolver: zodResolver(monitoringSchema),
+    values: settings.monitoring,
+  });
   const { register, handleSubmit, formState, control, reset } = form;
   return (
     <form onSubmit={handleSubmit(save)} noValidate>
@@ -333,7 +536,10 @@ function MonitoringForm({ settings }: { settings: Settings }) {
               control={control}
               name="defaultIntervalSeconds"
               render={({ field }) => (
-                <Select value={String(field.value)} onValueChange={(v) => field.onChange(Number(v))}>
+                <Select
+                  value={String(field.value)}
+                  onValueChange={(v) => field.onChange(Number(v))}
+                >
                   <SelectTrigger id="mon-interval">
                     <SelectValue />
                   </SelectTrigger>
@@ -348,8 +554,18 @@ function MonitoringForm({ settings }: { settings: Settings }) {
               )}
             />
           </Row>
-          <Row id="mon-timeout" label="Default timeout (ms)" error={formState.errors.defaultTimeoutMs?.message}>
-            <Input id="mon-timeout" type="number" inputMode="numeric" aria-invalid={!!formState.errors.defaultTimeoutMs} {...register("defaultTimeoutMs")} />
+          <Row
+            id="mon-timeout"
+            label="Default timeout (ms)"
+            error={formState.errors.defaultTimeoutMs?.message}
+          >
+            <Input
+              id="mon-timeout"
+              type="number"
+              inputMode="numeric"
+              aria-invalid={!!formState.errors.defaultTimeoutMs}
+              {...register("defaultTimeoutMs")}
+            />
           </Row>
           <Row id="mon-region" label="Primary check region">
             <Controller
@@ -373,52 +589,50 @@ function MonitoringForm({ settings }: { settings: Settings }) {
           </Row>
         </div>
         <div className="mt-2 border-t">
-          <SwitchRow control={control} name="followRedirects" label="Follow redirects" description="Treat 3xx responses by following them to the final URL." />
+          <SwitchRow
+            control={control}
+            name="followRedirects"
+            label="Follow redirects"
+            description="Treat 3xx responses by following them to the final URL."
+          />
         </div>
-        <FormFooter dirty={formState.isDirty} onReset={() => reset(settings.monitoring)} />
+        <FormFooter
+          dirty={formState.isDirty}
+          saving={formState.isSubmitting}
+          error={error}
+          onReset={() => reset(settings.monitoring)}
+        />
       </Panel>
     </form>
   );
 }
 
-function DataPanel({ isSample }: { isSample: boolean }) {
+function DataPanel() {
   const { actions } = useSentinel();
   return (
-    <Panel title="Workspace data" description="Data is stored in this browser.">
-      <div className="space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium">Reset to sample data</p>
-            <p className="text-xs text-muted-foreground">Replace everything with a fresh set of sample monitors and history.</p>
-          </div>
-          <ConfirmButton
-            label="Reset sample data"
-            title="Reset to sample data?"
-            description="All monitors, incidents and notifications will be replaced with sample data."
-            onConfirm={() => {
-              actions.resetSampleData();
-              toast.success("Sample data restored");
-            }}
-          />
+    <Panel title="Workspace data" description="Data is stored in the API Sentinel backend.">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-medium">Start from scratch</p>
+          <p className="text-xs text-muted-foreground">
+            Delete every monitor and notification. Historical check results and incidents are kept
+            by the backend.
+          </p>
         </div>
-        <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium">Start from scratch</p>
-            <p className="text-xs text-muted-foreground">
-              {isSample ? "Remove the sample data and keep your settings." : "Delete all monitors, history, incidents and notifications."}
-            </p>
-          </div>
-          <ConfirmButton
-            destructive
-            label="Clear all data"
-            title="Clear all workspace data?"
-            description="Monitors, check history, incidents and notifications will be deleted. Settings are kept."
-            onConfirm={() => {
-              actions.clearAllData();
-              toast.success("Workspace cleared");
-            }}
-          />
-        </div>
+        <ConfirmButton
+          destructive
+          label="Clear all data"
+          title="Clear all workspace data?"
+          description="Monitors and notifications will be deleted. Historical check results and incidents are kept. Settings are unchanged."
+          onConfirm={() => {
+            void actions
+              .clearAllData()
+              .then(() => toast.success("Workspace cleared"))
+              .catch((error) =>
+                toast.error("Workspace wasn't cleared", { description: toApiError(error).message }),
+              );
+          }}
+        />
       </div>
     </Panel>
   );
@@ -452,7 +666,11 @@ function ConfirmButton({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            className={destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
+            className={
+              destructive
+                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : undefined
+            }
             onClick={onConfirm}
           >
             {label}

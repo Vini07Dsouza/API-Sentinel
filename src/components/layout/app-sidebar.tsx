@@ -1,5 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, AlertOctagon, BarChart3, Bell, LayoutDashboard, LogOut, Settings } from "lucide-react";
+import {
+  Activity,
+  AlertOctagon,
+  BarChart3,
+  Bell,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+} from "lucide-react";
 
 import {
   Sidebar,
@@ -51,11 +59,15 @@ export function AppSidebar() {
   const incidents = useIncidents();
   const activeIncidents = incidents.data?.filter((i) => i.status !== "resolved").length ?? 0;
 
-  const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
+  const isActive = (to: string) =>
+    to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
   const closeOnMobile = () => {
     if (isMobile) setOpenMobile(false);
   };
-  const displayName = session?.user?.name || session?.user?.email || (isApiConfigured() ? "Signed in" : "Not connected");
+  const displayName =
+    session?.user?.name ||
+    session?.user?.email ||
+    (isApiConfigured() ? "Signed in" : "Not connected");
   const subtitle = session?.user?.email ?? (isApiConfigured() ? "" : "Backend not configured");
 
   return (
@@ -89,7 +101,10 @@ export function AppSidebar() {
                     </Link>
                   </SidebarMenuButton>
                   {item.to === "/incidents" && activeIncidents > 0 ? (
-                    <SidebarMenuBadge className="bg-destructive text-destructive-foreground" aria-label={`${activeIncidents} active incidents`}>
+                    <SidebarMenuBadge
+                      className="bg-destructive text-destructive-foreground"
+                      aria-label={`${activeIncidents} active incidents`}
+                    >
                       {activeIncidents}
                     </SidebarMenuBadge>
                   ) : null}
@@ -103,19 +118,33 @@ export function AppSidebar() {
       <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" tooltip="Account" isActive={pathname === "/settings"}>
+            <SidebarMenuButton
+              asChild
+              size="lg"
+              tooltip="Account"
+              isActive={pathname === "/settings"}
+            >
               <Link to="/settings" onClick={closeOnMobile}>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
                   {initials(session?.user?.name ?? session?.user?.email ?? "")}
                 </span>
                 <span className="grid min-w-0 flex-1 text-left leading-tight">
-                  <span className="truncate text-sm font-medium text-sidebar-accent-foreground">{displayName}</span>
-                  {subtitle ? <span className="truncate text-xs text-sidebar-foreground/80">{subtitle}</span> : null}
+                  <span className="truncate text-sm font-medium text-sidebar-accent-foreground">
+                    {displayName}
+                  </span>
+                  {subtitle ? (
+                    <span className="truncate text-xs text-sidebar-foreground/80">{subtitle}</span>
+                  ) : null}
                 </span>
               </Link>
             </SidebarMenuButton>
             {session ? (
-              <SidebarMenuAction onClick={() => void signOut()} aria-label="Sign out" title="Sign out" className="top-3">
+              <SidebarMenuAction
+                onClick={() => void signOut()}
+                aria-label="Sign out"
+                title="Sign out"
+                className="top-3"
+              >
                 <LogOut />
               </SidebarMenuAction>
             ) : null}
