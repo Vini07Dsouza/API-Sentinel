@@ -1,1 +1,2 @@
-*.java linguist-detectable=true
+backend/** linguist-vendored=false
+backend/**/*.java linguist-language=Java linguist-detectable=true linguist-generated=false
