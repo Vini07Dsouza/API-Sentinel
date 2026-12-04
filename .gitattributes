@@ -1,2 +1,3 @@
 backend/** linguist-vendored=false
 *.java linguist-language=Java linguist-detectable=true linguist-vendored=false linguist-generated=false
+frontend/src/routeTree.gen.ts linguist-generated=true
